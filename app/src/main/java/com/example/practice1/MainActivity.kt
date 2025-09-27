@@ -1,8 +1,9 @@
-package com.example.myapplication
+package com.example.practice1
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,8 +23,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.practice1.R
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,14 +55,24 @@ class MainActivity : ComponentActivity() {
 @Preview(showBackground = true)
 @Composable
 fun ProfileCard() {
-    var isClicked by remember { mutableStateOf(false) }
+    var isClicked by rememberSaveable { mutableStateOf(false) }
+    var followers by rememberSaveable { mutableIntStateOf(0) }
+
+    val btnColor by animateColorAsState(
+        targetValue = if (isClicked) Color(0xFF7DBBC3) else Color(0xFFF4B9B2),
+        label = "btnColor"
+    )
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(120.dp).clip(CircleShape)
+        Box(
+            Modifier
+                .size(120.dp)
+                .clip(CircleShape)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.profile_icon),
@@ -72,7 +83,8 @@ fun ProfileCard() {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("John Doe",
+        Text(
+            "John Doe",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(8.dp)
@@ -84,7 +96,11 @@ fun ProfileCard() {
             modifier = Modifier.padding(8.dp)
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Followers: $followers",
+            fontSize = 16.sp,
+            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+        )
 
         Row(
             modifier = Modifier
@@ -93,15 +109,17 @@ fun ProfileCard() {
             horizontalArrangement = Arrangement.Center
         ) {
             Button(
-                onClick = { isClicked = !isClicked },
+                onClick = {
+                    isClicked = !isClicked
+                    followers += if (isClicked) 1 else -1
+                },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isClicked) Color(0xFF7DBBC3) else Color(0xFFF4B9B2),
+                    containerColor = btnColor,
                     contentColor = Color(0xFFDAEDBD)
                 ),
-
                 modifier = Modifier.padding(4.dp)
             ) {
-                Text(text = if (isClicked) "Following" else "Follow")
+                Text(if (isClicked) "Following" else "Follow")
             }
         }
     }
