@@ -3,6 +3,7 @@ package com.example.practice1
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,9 +26,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -33,48 +41,72 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                ProfileScreen()
+                val navController = rememberNavController()
+                val sharedViewModel: ProfileViewModel = viewModel()
+                NavHost(navController, startDestination = "home") {
+                    composable("home") { HomeScreen(navController, sharedViewModel) }
+                    composable("profile") { ProfileScreen(navController, sharedViewModel) }
+                    composable("edit") { EditProfileScreen(navController, sharedViewModel) }
+                }
             }
         }
     }
 }
 
-data class Follower(
-    val id: Int,
-    val name: String,
-    var isFollowing: Boolean = false
-)
+data class Follower(val id: Int, val name: String, var isFollowing: Boolean = false)
+
+class ProfileViewModel : ViewModel() {
+    var name by mutableStateOf("John Doe")
+    var bio by mutableStateOf("Android Learner")
+    var followers by mutableIntStateOf(3)
+    var followerList by mutableStateOf(
+        listOf(Follower(1, "Alice"), Follower(2, "Bob"), Follower(3, "Charlie"))
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true)
 @Composable
-fun ProfileScreen() {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    var isFollowing by rememberSaveable { mutableStateOf(false) }
-    var followers by rememberSaveable { mutableIntStateOf(3) }
-    var showMainDialog by rememberSaveable { mutableStateOf(false) }
-
-    var followerList by remember {
-        mutableStateOf(
-            listOf(
-                Follower(1, "Alice"),
-                Follower(2, "Bob"),
-                Follower(3, "Charlie")
-            )
-        )
-    }
-
-    var selectedFollower by remember { mutableStateOf<Follower?>(null) }
-
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Profile") }) },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { innerPadding ->
+fun HomeScreen(navController: NavHostController, viewModel: ProfileViewModel) {
+    Scaffold(topBar = { TopAppBar(title = { Text("Home") }) }) { inner ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(inner)
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("Welcome, ${viewModel.name}", fontSize = 22.sp)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = { navController.navigate("profile") }) { Text("Go to Profile") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(navController: NavHostController, viewModel: ProfileViewModel) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var selectedFollower by rememberSaveable { mutableStateOf<Follower?>(null) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Profile") },
+                actions = {
+                    IconButton(onClick = { navController.navigate("edit") }) {
+                        Icon(Icons.Default.Edit, contentDescription = null)
+                    }
+                }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { inner ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
         ) {
             LazyRow(
                 modifier = Modifier
@@ -111,34 +143,16 @@ fun ProfileScreen() {
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.profile_icon),
-                        contentDescription = "Profile Picture",
+                        contentDescription = null,
                         modifier = Modifier
                             .size(100.dp)
                             .clip(CircleShape)
                             .border(2.dp, Color.Black, CircleShape)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("John Doe", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("Android Learner", fontSize = 16.sp, color = Color.Gray)
-                    Text("Followers: $followers", modifier = Modifier.padding(top = 8.dp))
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = {
-                            if (!isFollowing) {
-                                isFollowing = true
-                                followers++
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("You are now following John!")
-                                }
-                            } else showMainDialog = true
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isFollowing) Color(0xFF7DBBC3) else Color(0xFFF4B9B2)
-                        )
-                    ) {
-                        Text(if (isFollowing) "Following" else "Follow")
-                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(viewModel.name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text(viewModel.bio, fontSize = 16.sp, color = Color.Gray)
+                    Text("Followers: ${viewModel.followers}", modifier = Modifier.padding(top = 8.dp))
                 }
             }
 
@@ -154,9 +168,8 @@ fun ProfileScreen() {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 80.dp)
             ) {
-                items(followerList, key = { it.id }) { follower ->
-                    var dismissed by remember { mutableStateOf(false) }
-
+                items(viewModel.followerList, key = { it.id }) { follower ->
+                    var dismissed by rememberSaveable { mutableStateOf(false) }
                     if (!dismissed) {
                         Row(
                             modifier = Modifier
@@ -167,15 +180,14 @@ fun ProfileScreen() {
                                         if (dragAmount < -40) {
                                             dismissed = true
                                             val removed = follower
-                                            followerList = followerList - follower
+                                            viewModel.followerList = viewModel.followerList - follower
                                             scope.launch {
                                                 val result = snackbarHostState.showSnackbar(
-                                                    message = "${removed.name} removed",
-                                                    actionLabel = "Undo"
+                                                    "${removed.name} removed",
+                                                    "Undo"
                                                 )
-                                                if (result == SnackbarResult.ActionPerformed) {
-                                                    followerList = followerList + removed
-                                                }
+                                                if (result == SnackbarResult.ActionPerformed)
+                                                    viewModel.followerList = viewModel.followerList + removed
                                             }
                                         }
                                     }
@@ -191,24 +203,19 @@ fun ProfileScreen() {
                                         .background(Color.LightGray)
                                         .border(1.dp, Color.Black, CircleShape)
                                 )
-                                Text(
-                                    follower.name,
-                                    modifier = Modifier.padding(start = 12.dp),
-                                    fontSize = 16.sp
-                                )
+                                Text(follower.name, modifier = Modifier.padding(start = 12.dp), fontSize = 16.sp)
                             }
 
-                            val buttonColor =
+                            val buttonColor by animateColorAsState(
                                 if (follower.isFollowing) Color(0xFF7DBBC3) else Color(0xFFF4B9B2)
+                            )
 
                             Button(
                                 onClick = {
-                                    if (follower.isFollowing) {
-                                        selectedFollower = follower
-                                    } else {
-                                        followerList = followerList.map {
-                                            if (it.id == follower.id)
-                                                it.copy(isFollowing = true) else it
+                                    if (follower.isFollowing) selectedFollower = follower
+                                    else {
+                                        viewModel.followerList = viewModel.followerList.map {
+                                            if (it.id == follower.id) it.copy(isFollowing = true) else it
                                         }
                                         scope.launch {
                                             snackbarHostState.showSnackbar("Now following ${follower.name}")
@@ -227,24 +234,6 @@ fun ProfileScreen() {
         }
     }
 
-    if (showMainDialog) {
-        AlertDialog(
-            onDismissRequest = { showMainDialog = false },
-            title = { Text("Unfollow?") },
-            text = { Text("Are you sure you want to unfollow John Doe?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    isFollowing = false
-                    followers--
-                    showMainDialog = false
-                }) { Text("Yes") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showMainDialog = false }) { Text("Cancel") }
-            }
-        )
-    }
-
     selectedFollower?.let { follower ->
         AlertDialog(
             onDismissRequest = { selectedFollower = null },
@@ -252,16 +241,33 @@ fun ProfileScreen() {
             text = { Text("Do you want to unfollow ${follower.name}?") },
             confirmButton = {
                 TextButton(onClick = {
-                    followerList = followerList.map {
-                        if (it.id == follower.id)
-                            it.copy(isFollowing = false) else it
+                    viewModel.followerList = viewModel.followerList.map {
+                        if (it.id == follower.id) it.copy(isFollowing = false) else it
                     }
                     selectedFollower = null
                 }) { Text("Yes") }
             },
-            dismissButton = {
-                TextButton(onClick = { selectedFollower = null }) { Text("Cancel") }
-            }
+            dismissButton = { TextButton(onClick = { selectedFollower = null }) { Text("Cancel") } }
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditProfileScreen(navController: NavHostController, viewModel: ProfileViewModel) {
+    Scaffold(topBar = { TopAppBar(title = { Text("Edit Profile") }) }) { inner ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            OutlinedTextField(value = viewModel.name, onValueChange = { viewModel.name = it }, label = { Text("Name") })
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(value = viewModel.bio, onValueChange = { viewModel.bio = it }, label = { Text("Bio") })
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = { navController.popBackStack() }) { Text("Save") }
+        }
     }
 }
