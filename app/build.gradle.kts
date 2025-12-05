@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.baselineprofile)
     id("kotlin-kapt")
     id ("com.google.dagger.hilt.android")
 }
@@ -41,6 +42,20 @@ android {
     }
 }
 
+// Baseline Profile configuration
+baselineProfile {
+    // Automatically generate Baseline Profiles on release builds
+    automaticGenerationDuringBuild = false
+    
+    // Save to main source set for release builds
+    saveInSrc = true
+    
+    // Filter out test packages from profile
+    filter {
+        include("com.example.practice1.**")
+    }
+}
+
 dependencies {
 
     implementation(libs.androidx.core.ktx)
@@ -62,6 +77,12 @@ dependencies {
     implementation(libs.androidx.glance.material3)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.coil.compose)
+    implementation(libs.androidx.profileinstaller)
+    
+    // Baseline Profile
+    baselineProfile(project(":baselineprofile"))
+    
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

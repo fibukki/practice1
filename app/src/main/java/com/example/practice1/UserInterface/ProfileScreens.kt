@@ -16,10 +16,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
@@ -27,9 +30,149 @@ import kotlinx.coroutines.delay
 import com.example.practice1.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import kotlinx.coroutines.launch
+
+
+@Composable
+fun RecompositionCounter(
+    label: String,
+    modifier: Modifier = Modifier,
+    showOverlay: Boolean = true
+) {
+    val recompositionCount = remember { mutableIntStateOf(0) }
+    
+    SideEffect {
+        recompositionCount.intValue++
+    }
+    
+    if (showOverlay) {
+        Box(modifier = modifier) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.7f),
+                shape = RoundedCornerShape(4.dp),
+                modifier = Modifier.padding(2.dp)
+            ) {
+                Text(
+                    text = "$label: ${recompositionCount.intValue}",
+                    color = when {
+                        recompositionCount.intValue > 10 -> Color.Red
+                        recompositionCount.intValue > 5 -> Color.Yellow
+                        else -> Color.Green
+                    },
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+
+@Composable
+fun Modifier.recompositionHighlight(): Modifier {
+    val recomposeCount = remember { mutableIntStateOf(0) }
+    var showHighlight by remember { mutableStateOf(false) }
+    
+    SideEffect {
+        recomposeCount.intValue++
+        showHighlight = true
+    }
+    
+    LaunchedEffect(recomposeCount.intValue) {
+        delay(100)
+        showHighlight = false
+    }
+    
+    return this.drawWithContent {
+        drawContent()
+        if (showHighlight) {
+            drawRect(
+                color = Color.Red.copy(alpha = 0.3f),
+                size = size
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun StableAvatar(
+    isLoading: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val avatarScale by remember(isLoading) {
+        derivedStateOf {
+            if (isLoading) 1f else 1f
+        }
+    }
+    
+    val animatedScale by animateFloatAsState(
+        targetValue = if (isLoading) 1.2f else 1f,
+        animationSpec = if (isLoading) {
+            infiniteRepeatable(
+                animation = tween(600),
+                repeatMode = RepeatMode.Reverse
+            )
+        } else {
+            tween(400)
+        },
+        label = "avatarScale"
+    )
+    
+    Box(modifier = modifier) {
+        Image(
+            painter = painterResource(R.drawable.profile_icon),
+            contentDescription = "Profile Avatar",
+            modifier = Modifier
+                .size(110.dp)
+                .graphicsLayer(scaleX = animatedScale, scaleY = animatedScale)
+                .clip(CircleShape)
+                .border(3.dp, Color.Black, CircleShape)
+        )
+        
+        RecompositionCounter(
+            label = "Avatar",
+            modifier = Modifier.align(Alignment.TopEnd),
+            showOverlay = false
+        )
+    }
+}
+
+
+@Composable
+fun OptimizedNetworkAvatar(
+    imageUrl: String?,
+    modifier: Modifier = Modifier,
+    placeholderResId: Int = R.drawable.profile_icon
+) {
+    val context = LocalContext.current
+    
+    val imageRequest = remember(imageUrl) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .crossfade(true)
+            .crossfade(300)
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .networkCachePolicy(CachePolicy.ENABLED)
+            .placeholder(placeholderResId)
+            .error(placeholderResId)
+            .build()
+    }
+    
+    AsyncImage(
+        model = imageRequest,
+        contentDescription = "Avatar",
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .clip(CircleShape)
+            .border(2.dp, Color.Gray, CircleShape)
+    )
+}
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,13 +198,19 @@ fun HomeScreen(navController: NavHostController, viewModel: ProfileViewModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(navController: NavHostController, viewModel: ProfileViewModel) {
-
-    var shimmerActive by remember { mutableStateOf(true) }
+    
+    val shimmerActive by remember {
+        derivedStateOf { viewModel.isLoading }
+    }
+    
+    var shimmerDelayed by remember { mutableStateOf(true) }
 
     LaunchedEffect(viewModel.isLoading) {
         if (!viewModel.isLoading) {
             delay(600)
-            shimmerActive = false
+            shimmerDelayed = false
+        } else {
+            shimmerDelayed = true
         }
     }
 
@@ -80,116 +229,136 @@ fun ProfileScreen(navController: NavHostController, viewModel: ProfileViewModel)
             )
         }
     ) { inner ->
-        Column(
-            Modifier
-                .padding(inner)
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-
-            Card(
-                modifier = Modifier
-                    .padding(16.dp)
-                    .fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(8.dp),
-                shape = RoundedCornerShape(16.dp)
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .padding(inner)
+                    .fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    Modifier
+
+                Card(
+                    modifier = Modifier
                         .padding(16.dp)
                         .fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    elevation = CardDefaults.cardElevation(8.dp),
+                    shape = RoundedCornerShape(16.dp)
                 ) {
-
-                    val avatarScale = if (viewModel.isLoading) {
-                        val infiniteTransition = rememberInfiniteTransition(label = "avatarScaleTransition")
-                        infiniteTransition.animateFloat(
-                            initialValue = 1f,
-                            targetValue = 1.2f,
-                            animationSpec = infiniteRepeatable(
-                                tween(600),
-                                RepeatMode.Reverse
-                            ),
-                            label = "avatarScale"
-                        ).value
-                    } else {
-                        val scale by animateFloatAsState(
-                            targetValue = 1f,
-                            animationSpec = tween(400),
-                            label = "avatarScale"
-                        )
-                        scale
-                    }
-
-                    Image(
-                        painter = painterResource(R.drawable.profile_icon),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(110.dp)
-                            .graphicsLayer(scaleX = avatarScale, scaleY = avatarScale)
-                            .clip(CircleShape)
-                            .border(3.dp, Color.Black, CircleShape)
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
-                    Text(viewModel.name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(viewModel.bio, fontSize = 16.sp, color = Color.Gray)
-
-                    Spacer(Modifier.height(20.dp))
-
-                    val pulse by animateFloatAsState(
-                        targetValue = 1.4f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(900, easing = LinearEasing),
-                            repeatMode = RepeatMode.Reverse
-                        ), label = "pulse"
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .size((10 * pulse).dp)
-                            .clip(CircleShape)
-                            .background(Color.Green)
-                            .border(2.dp, Color.White, CircleShape)
-                    )
-
-                    var statsVisible by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) { statsVisible = true }
-
-                    AnimatedVisibility(
-                        visible = statsVisible,
-                        enter = fadeIn(animationSpec = tween(700))
+                    Column(
+                        Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            "Followers: ${viewModel.followerList.size}",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 8.dp)
+
+                        StableAvatar(
+                            isLoading = viewModel.isLoading,
+                            modifier = Modifier
                         )
-                    }
 
-                    Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(16.dp))
 
-                    if (shimmerActive) {
-                        ShimmerFollowersPlaceholder()
-                    } else {
+                        Text(viewModel.name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(viewModel.bio, fontSize = 16.sp, color = Color.Gray)
 
-                        LazyColumn {
-                            items(viewModel.followerList) { follower ->
-                                SlideInItem {
-                                    FollowerItem(
-                                        follower = follower,
-                                        onToggleFollow = { viewModel.toggleFollow(follower.id) }
-                                    )
+                        Spacer(Modifier.height(20.dp))
+
+                        OnlineIndicator()
+
+                        StatsSection(viewModel = viewModel)
+
+                        Spacer(Modifier.height(10.dp))
+
+                        if (shimmerDelayed) {
+                            ShimmerFollowersPlaceholder()
+                        } else {
+                            LazyColumn {
+                                items(
+                                    items = viewModel.followerList,
+                                    key = { follower -> follower.id }
+                                ) { follower ->
+                                    SlideInItem {
+                                        FollowerItem(
+                                            follower = follower,
+                                            onToggleFollow = { viewModel.toggleFollow(follower.id) }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+            
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+            ) {
+                RecompositionCounter(
+                    label = "ProfileScreen",
+                    showOverlay = false
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun StatsSection(viewModel: ProfileViewModel) {
+    var statsVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { statsVisible = true }
+
+    AnimatedVisibility(
+        visible = statsVisible,
+        enter = fadeIn(animationSpec = tween(700))
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "Followers: ${viewModel.followerStats.totalFollowers}",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(top = 4.dp)
+            ) {
+                Text(
+                    "Following: ${viewModel.followerStats.followingCount}",
+                    fontSize = 14.sp,
+                    color = Color.Gray
+                )
+                Text(
+                    "Not Following: ${viewModel.followerStats.notFollowingCount}",
+                    fontSize = 14.sp,
+                    color = Color.Gray
+                )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun OnlineIndicator() {
+    val pulse by animateFloatAsState(
+        targetValue = 1.4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    Box(
+        modifier = Modifier
+            .size((10 * pulse).dp)
+            .clip(CircleShape)
+            .background(Color.Green)
+            .border(2.dp, Color.White, CircleShape)
+    )
 }
 
 @Composable
@@ -200,13 +369,14 @@ fun ShimmerFollowersPlaceholder() {
         Color.LightGray.copy(alpha = 0.6f)
     )
 
-    val transition = rememberInfiniteTransition()
+    val transition = rememberInfiniteTransition(label = "shimmerTransition")
     val translate by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1000f,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = LinearEasing)
-        ), label = "shimmer"
+        ),
+        label = "shimmer"
     )
 
     val brush = Brush.linearGradient(
@@ -216,14 +386,16 @@ fun ShimmerFollowersPlaceholder() {
     )
 
     Column {
-        repeat(5) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp)
-                    .padding(8.dp)
-                    .background(brush, RoundedCornerShape(12.dp))
-            )
+        repeat(5) { index ->
+            key(index) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(60.dp)
+                        .padding(8.dp)
+                        .background(brush, RoundedCornerShape(12.dp))
+                )
+            }
         }
     }
 }
@@ -246,15 +418,19 @@ fun SlideInItem(content: @Composable () -> Unit) {
     }
 }
 
-
 @Composable
-fun FollowerItem(follower: com.example.practice1.data.Follower, onToggleFollow: () -> Unit) {
+fun FollowerItem(
+    follower: com.example.practice1.data.Follower,
+    onToggleFollow: () -> Unit
+) {
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
 
-    suspend fun bounceAnim() {
-        scale.animateTo(0.85f, animationSpec = spring(dampingRatio = 0.2f, stiffness = 300f))
-        scale.animateTo(1f, animationSpec = spring(dampingRatio = 0.3f, stiffness = 200f))
+    val bounceAnim: suspend () -> Unit = remember {
+        {
+            scale.animateTo(0.85f, animationSpec = spring(dampingRatio = 0.2f, stiffness = 300f))
+            scale.animateTo(1f, animationSpec = spring(dampingRatio = 0.3f, stiffness = 200f))
+        }
     }
 
     Row(
@@ -265,12 +441,19 @@ fun FollowerItem(follower: com.example.practice1.data.Follower, onToggleFollow: 
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(CircleShape)
-                    .background(Color.LightGray)
-            )
+            if (follower.avatarUrl != null) {
+                OptimizedNetworkAvatar(
+                    imageUrl = follower.avatarUrl,
+                    modifier = Modifier.size(50.dp)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(50.dp)
+                        .clip(CircleShape)
+                        .background(Color.LightGray)
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Text(follower.name, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         }
@@ -278,9 +461,7 @@ fun FollowerItem(follower: com.example.practice1.data.Follower, onToggleFollow: 
         Button(
             onClick = {
                 onToggleFollow()
-                scope.launch {
-                    bounceAnim()
-                }
+                scope.launch { bounceAnim() }
             },
             modifier = Modifier.scale(scale.value),
             colors = ButtonDefaults.buttonColors(
@@ -302,9 +483,11 @@ fun EditProfileScreen(navController: NavHostController, viewModel: ProfileViewMo
     var bio by remember { mutableStateOf(viewModel.bio) }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Edit Profile") }) }) { inner ->
-        Column(Modifier
-            .padding(inner)
-            .padding(16.dp)) {
+        Column(
+            Modifier
+                .padding(inner)
+                .padding(16.dp)
+        ) {
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") })
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(value = bio, onValueChange = { bio = it }, label = { Text("Bio") })

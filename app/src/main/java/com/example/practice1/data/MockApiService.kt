@@ -14,9 +14,30 @@ class MockApiService @Inject constructor() {
 
     fun getPosts(): List<Post> {
         return listOf(
-            Post(1, "Jane Smith", "Just added Hilt to my project! 🗡️", 12),
-            Post(2, "Bob", "Why is Dependency Injection so cool?", 5),
-            Post(3, "Alice", "Can someone help me with Room DAOs?", 2)
+            Post(
+                id = 1,
+                username = "Jane Smith",
+                content = "Just added Hilt to my project! 🗡️",
+                likes = 12,
+                isLiked = false,
+                comments = listOf("Great work!", "Looks amazing!")
+            ),
+            Post(
+                id = 2,
+                username = "Bob",
+                content = "Why is Dependency Injection so cool?",
+                likes = 5,
+                isLiked = false,
+                comments = emptyList()
+            ),
+            Post(
+                id = 3,
+                username = "Alice",
+                content = "Can someone help me with Room DAOs?",
+                likes = 2,
+                isLiked = false,
+                comments = listOf("Check the documentation!")
+            )
         )
     }
 }

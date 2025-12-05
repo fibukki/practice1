@@ -1,5 +1,6 @@
 package com.example.practice1.ui
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -38,6 +39,27 @@ class ProfileViewModel @Inject constructor(
         Follower(7, "Grace", isFollowing = false),
         Follower(8, "Heidi", isFollowing = true)
     )
+
+    val followerStats by derivedStateOf {
+        FollowerStats(
+            totalFollowers = followerList.size,
+            followingCount = followerList.count { it.isFollowing },
+            notFollowingCount = followerList.count { !it.isFollowing }
+        )
+    }
+
+    val totalLikes by derivedStateOf {
+        posts.sumOf { it.likes }
+    }
+
+    val totalComments by derivedStateOf {
+        posts.sumOf { it.comments.size }
+    }
+
+    val engagementRate by derivedStateOf {
+        if (posts.isEmpty()) 0f
+        else (totalLikes + totalComments).toFloat() / posts.size
+    }
 
 
     var posts = mutableStateListOf<Post>()
@@ -99,7 +121,7 @@ class ProfileViewModel @Inject constructor(
             content = content,
             likes = 0,
             isLiked = false,
-            comments = mutableListOf()
+            comments = emptyList()
         )
 
         posts.add(0, newPost)
@@ -151,8 +173,13 @@ class ProfileViewModel @Inject constructor(
         val index = posts.indexOfFirst { it.id == postId }
         if (index != -1 && comment.isNotBlank()) {
             val post = posts[index]
-            post.comments.add(comment)
-            posts[index] = post.copy()
+            posts[index] = post.copy(comments = post.comments + comment)
         }
     }
 }
+
+data class FollowerStats(
+    val totalFollowers: Int,
+    val followingCount: Int,
+    val notFollowingCount: Int
+)
