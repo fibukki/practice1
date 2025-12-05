@@ -27,9 +27,7 @@ android {
     targetProjectPath = ":app"
 }
 
-// This is the configuration block for the Baseline Profile plugin.
 baselineProfile {
-    // Enables using connected devices to generate profiles.
     useConnectedDevices = true
 }
 

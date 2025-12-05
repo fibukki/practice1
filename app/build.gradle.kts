@@ -42,15 +42,11 @@ android {
     }
 }
 
-// Baseline Profile configuration
 baselineProfile {
-    // Automatically generate Baseline Profiles on release builds
     automaticGenerationDuringBuild = false
     
-    // Save to main source set for release builds
     saveInSrc = true
     
-    // Filter out test packages from profile
     filter {
         include("com.example.practice1.**")
     }
